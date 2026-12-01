@@ -1101,12 +1101,11 @@ function clearLive() {
 }
 const KEEP_OPEN = "창을 닫으면 멈추지만, 끝난 단계는 저장돼서 나중에 이어갈 수 있어요.";
 function stepMessages(label, genre, now) {
-  if (label === "이야기 설계") return ["2단계: 주제와 기승전결을 먼저 설계하고 있어요.", KEEP_OPEN];
-  if (label === "설계 심사") return ["3단계: 편집장이 설계의 약한 곳을 찾아 고치고 있어요.", KEEP_OPEN];
-  if (label === "원고 심사") return ["5단계: 원고를 채점하고, 기준에 못 미치면 다시 쓰고 있어요.", KEEP_OPEN];
-  if (label === "장면 설명") return ["7단계: 그림으로 그릴 장면을 정하고 있어요.", KEEP_OPEN];
-  if (label === "편집자 교정") return ["6단계: 편집자처럼 소리 내어 읽으며 고치고 있어요.", KEEP_OPEN];
-  if (label === "본문 집필" && activeLabels === STORY_LABELS) return [`4단계: ${genre === "pic" ? "그림책 글을" : "동화를 처음부터 끝까지"} 쓰고 있어요.`, KEEP_OPEN];
+  if (label === "기획과 이야기 설계") return ["1단계: 제목·목차와 이야기의 기승전결을 함께 설계하고 있어요.", KEEP_OPEN];
+  if (label === "원고 심사") return ["3단계: 원고를 채점하고, 기준에 못 미치면 다시 쓰고 있어요.", KEEP_OPEN];
+  if (label === "장면 설명") return ["5단계: 그림으로 그릴 장면을 정하고 있어요.", KEEP_OPEN];
+  if (label === "편집자 교정") return ["4단계: 편집자처럼 소리 내어 읽으며 고치고 있어요.", KEEP_OPEN];
+  if (label === "본문 집필" && activeLabels === STORY_LABELS) return [`2단계: ${genre === "pic" ? "그림책 글을" : "동화를 처음부터 끝까지"} 쓰고 있어요.`, KEEP_OPEN];
   if (label.includes("콘셉트")) return ["1단계: 제목, 책 소개, 목차를 정하고 있어요.", KEEP_OPEN];
   if (label.includes("집필")) {
     const what = { novel: "소설의 앞부분 두 장을", essay: "에세이 앞부분 두 편을", poem: "시 네 편을", kids: "동화 전체와 장면 설명을", pic: "그림책 글과 장면 설명을" }[genre] || "본문을";
@@ -1123,7 +1122,7 @@ function nextArtLabel(b) {
   return `장면 ${cuts.findIndex((s) => !s.image) + 1}/${cuts.length}`;
 }
 let stepGenre = "novel", activeLabels = LABELS;
-const STORY_LABELS = ["콘셉트와 목차", "이야기 설계", "설계 심사", "본문 집필", "원고 심사", "편집자 교정", "장면 설명"];
+const STORY_LABELS = ["기획과 이야기 설계", "본문 집필", "원고 심사", "편집자 교정", "장면 설명"];
 const MAX_REVISIONS = 2; // 심사에 떨어진 원고를 다시 쓰는 최대 횟수
 function setSteps(now) {
   const ol = $("steps");
@@ -1183,35 +1182,29 @@ async function generate(name, genre, keywords) {
 
   if (!P.concept) {
     setSteps(0);
-    const { concept, ticket, used, limit } = await callApi({ ...base, step: "concept" }, signal);
+    const { concept, plan, ticket, used, limit } = await callApi({ ...base, step: "concept" }, signal);
     P.ticket = ticket;
     if (me) { me.used = used; me.limit = limit; updateQuota(); }
     if (!concept || !concept.title || !Array.isArray(concept.outline) || concept.outline.length < 2) throw { code: "invalid_json" };
     P.concept = concept;
+    if (plan) P.plan = plan;
     saveProgress();
   }
   // 동화책·그림책: 글을 한 번에 쓰고 책을 저장한 뒤, 그림은 저장된 책에 한 장씩 채운다
   if (genre === "kids" || genre === "pic") {
     const story = { ...base, concept: P.concept, ticket: P.ticket };
     if (!P.plan) {
-      setSteps(1);
+      setSteps(0);
       P.plan = (await callApi({ ...story, step: "story_plan" }, signal)).plan;
       saveProgress();
     }
-    if (!P.planChecked) {
-      setSteps(2);
-      try { P.plan = (await callApi({ ...story, step: "story_plan_check", plan: P.plan }, signal)).plan; }
-      catch (e) { if (mustStop(e)) throw e; }
-      P.planChecked = true;
-      saveProgress();
-    }
     if (!P.draft) {
-      setSteps(3);
+      setSteps(1);
       P.draft = (await callApi({ ...story, step: "story_draft", plan: P.plan }, signal)).draft;
       saveProgress();
     }
     if (!P.reviewed) {
-      setSteps(4);
+      setSteps(2);
       P.rounds = P.rounds || 0;
       for (;;) {
         let verdict;
@@ -1230,7 +1223,7 @@ async function generate(name, genre, keywords) {
       saveProgress();
     }
     if (!P.edited) {
-      setSteps(5);
+      setSteps(3);
       try { P.edited = (await callApi({ ...story, step: "story_edit", draft: P.reviewed }, signal)).draft; }
       catch (e) {
         if (e.code === "cancelled") throw e;
@@ -1238,7 +1231,7 @@ async function generate(name, genre, keywords) {
       }
       saveProgress();
     }
-    setSteps(6);
+    setSteps(4);
     const quality = P.best ? { score: P.best.score, pass: P.best.pass, rounds: P.rounds || 0 } : null;
     const r = await callApi({ ...story, step: "story", draft: P.edited, quality }, signal);
     return { ...r.book, id: r.id, mine: true, saved: true };
