@@ -52,8 +52,14 @@ function buildRequest(b) {
   if (!g || !name || !kw) return null;
 
   if (b.step === "concept") {
+    const illustrated = ["kids", "pic"].includes(b.genre);
+    const schema = illustrated ? {
+      ...CONCEPT_SCHEMA,
+      properties: { ...CONCEPT_SCHEMA.properties, plan: PLAN_SCHEMA },
+      required: [...CONCEPT_SCHEMA.required, "character", "plan"],
+    } : CONCEPT_SCHEMA;
     return {
-      model: process.env.GEMINI_MODEL_PLAN || DEFAULT_MODEL, schema: CONCEPT_SCHEMA, temperature: 1,
+      model: process.env.GEMINI_MODEL_PLAN || DEFAULT_MODEL, schema, temperature: 1,
       prompt: `너는 한국 문학 출판사의 기획 편집자다. 아래 입력으로 한국어 ${b.genre === "poem" ? "시집" : g.label} 한 권을 기획해라.
 
 인물명: ${name}
@@ -75,7 +81,11 @@ ${VOICE[b.genre]}
 - note: ${g.noteTitle} 150~250자. 지은이의 이력은 지어내지 말 것
 - bible: 인물, 배경, 시점, 문체, 결말까지 포함한 전체 줄거리 요약 500자 이내
 - outline: ${b.genre === "poem" ? "시 제목" : "장 제목"} ${g.chapters}개. 제목은 짧게
-${["kids", "pic"].includes(b.genre) ? "- character: 그림에 그릴 주인공의 나이대, 얼굴, 머리, 옷을 정한 **영어** 설명 40단어 이내. 주요 조연이 있으면 함께 적는다. 인물 이름은 쓰지 말고, 실존 인물이나 기존 캐릭터를 닮게 하지 말 것\n" : ""}- beats: ${b.genre === "poem" ? "앞쪽 시 묶음 두 개의 분위기와 소재를 각각 설명한 문장 2개" : "앞 두 장에서 일어날 일을 각각 설명한 문장 2개"}`,
+${["kids", "pic"].includes(b.genre) ? "- character: 그림에 그릴 주인공의 나이대, 얼굴, 머리, 옷을 정한 **영어** 설명 40단어 이내. 주요 조연이 있으면 함께 적는다. 인물 이름은 쓰지 말고, 실존 인물이나 기존 캐릭터를 닮게 하지 말 것\n" : ""}- beats: ${b.genre === "poem" ? "앞쪽 시 묶음 두 개의 분위기와 소재를 각각 설명한 문장 2개" : "앞 두 장에서 일어날 일을 각각 설명한 문장 2개"}
+${illustrated ? `기획과 이야기 설계를 함께 완성한다. plan 필드는 제목·주제·목차·줄거리와 일치하는 이야기 설계 객체다.
+${craft(b.genre)}
+${PLAN_GUIDE(b.genre)}
+위 설계 항목은 모두 plan 객체 안에 넣는다. 필수 항목과 기승전결 순서를 빠짐없이 지킨다.` : ""}`,
     };
   }
 
@@ -556,17 +566,16 @@ async function storyBook(res, user, body, key) {
   if (body.step === "story_plan") {
     const got = await askJson(plan, planPrompt(genre, c, name), PLAN_SCHEMA, 1, key);
     if (got.error) return send(res, got.error[0], { error: got.error[1] });
+    if (validatePlan(genre, got.json).length) return send(res, 502, { error: "invalid_json" });
     return send(res, 200, { plan: JSON.stringify(got.json) });
   }
-  // 설계 심사: 고친 설계가 구조 검사를 통과하지 못하면 원래 설계를 유지한다
+  // 이전 클라이언트도 설계 검사를 호출할 수 있다. 필수 항목과 구조는 코드로 즉시 검사한다.
   if (body.step === "story_plan_check") {
     const original = clip(body.plan, 8000);
-    if (!original) return send(res, 400, { error: "bad_request" });
-    const got = await askJson(plan, planReviewPrompt(genre, c, original, name), PLAN_REVIEW_SCHEMA, 0.5, key);
-    if (got.error) return send(res, got.error[0], { error: got.error[1] });
-    const revised = got.json.plan;
-    const usable = !validatePlan(genre, revised).length || validatePlan(genre, parsePlan(original)).length > validatePlan(genre, revised).length;
-    return send(res, 200, { plan: usable ? JSON.stringify(revised) : original });
+    if (validatePlan(genre, parsePlan(original)).length) {
+      return send(res, 502, { error: "invalid_json" });
+    }
+    return send(res, 200, { plan: original });
   }
   // 원고 심사: 통과 여부는 모델의 말이 아니라 점수와 코드 검사 결과로 서버에서 정한다
   if (body.step === "story_check") {
@@ -579,6 +588,9 @@ async function storyBook(res, user, body, key) {
     return send(res, 200, { ...judge(got.json.scores, lint), notes: [...lint.errors, ...lint.warnings, ...fixes] });
   }
   if (body.step === "story_draft" || body.step === "story_revise" || body.step === "story_edit") {
+    if (body.step === "story_draft" && validatePlan(genre, parsePlan(clip(body.plan, 8000))).length) {
+      return send(res, 400, { error: "bad_request" });
+    }
     const isEdit = body.step === "story_edit", isRevise = body.step === "story_revise";
     const before = isEdit || isRevise ? cleanDraft(genre, body.draft) : null;
     if ((isEdit || isRevise) && !before) return send(res, 400, { error: "bad_request" });
@@ -948,9 +960,15 @@ module.exports = async function handler(req, res) {
     if (spec.schema) {
       let concept;
       try { concept = JSON.parse(text); } catch (e) { return send(res, 502, { error: "invalid_json" }); }
+      const illustrated = ["kids", "pic"].includes(body.genre);
+      if (illustrated && validatePlan(body.genre, concept.plan).length) {
+        return send(res, 502, { error: "invalid_json" });
+      }
+      const plan = illustrated ? JSON.stringify(concept.plan) : undefined;
+      delete concept.plan;
       // 기획안이 나온 뒤에야 한 권으로 센다. 실패한 시도는 한도를 쓰지 않는다.
       const rows = await db("generations", { method: "POST", prefer: "return=representation", body: { user_id: user.id } });
-      return send(res, 200, { concept, ticket: rows[0].id, used: quota.used + 1, limit: quota.limit });
+      return send(res, 200, { concept, plan, ticket: rows[0].id, used: quota.used + 1, limit: quota.limit });
     }
     return send(res, 200, { text, truncated: cand.finishReason === "MAX_TOKENS" });
   } catch (e) {
