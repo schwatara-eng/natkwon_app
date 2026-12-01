@@ -102,3 +102,22 @@ test("그림 지시문에 핏자국처럼 보이는 표현을 막는 제한이 �
   const data = { blurb: "소개", plan: { character: "a bear", coverScene: "a room" } };
   for (const kind of ["cover", "ref"]) assert.match(internals.artPrompt(data, { kind }), /no red splatters/);
 });
+
+test("동화·그림책 기획은 이야기 설계를 한 응답으로 요청한다", () => {
+  for (const genre of ["kids", "pic"]) {
+    const request = internals.buildRequest({ step: "concept", genre, name: "은서", keywords: "사물함 열쇠" });
+    assert.ok(request.schema.required.includes("plan"));
+    assert.ok(request.schema.properties.plan.required.includes("units"));
+    assert.ok(request.schema.properties.plan.required.includes("narration_style"));
+    assert.match(request.prompt, /기획과 이야기 설계를 함께 완성/);
+    assert.match(request.prompt, /plan 객체 안에/);
+  }
+});
+
+test("소설·에세이·시 기획은 기존 응답 형식을 유지한다", () => {
+  for (const genre of ["novel", "essay", "poem"]) {
+    const request = internals.buildRequest({ step: "concept", genre, name: "은서", keywords: "열쇠" });
+    assert.equal(request.schema.properties.plan, undefined);
+    assert.ok(!request.schema.required.includes("plan"));
+  }
+});
