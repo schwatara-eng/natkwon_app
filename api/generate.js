@@ -210,17 +210,18 @@ async function callGemini(firstModel, body, key, fallbacks) {
 
 // ---------- 동화책·그림책 ----------
 const IMAGE_MODEL = () => process.env.GEMINI_MODEL_IMAGE || "gemini-3.1-flash-image";
-const ART_STYLE = "warm hand-painted children's book illustration, colored pencil and gouache texture, soft light, rich colors, detailed background, not photographic.";
-// 그림 스타일과 표지 구도는 제목으로 고른다. 같은 양식으로 굳지 않게 하고, 한 권 안에서는 같은 스타일을 유지한다.
+// 색연필·크레용의 거친 입자와 평면적인 색면을 공통 그림체로 사용한다.
+const ART_STYLE = "Editorial picture-book illustration with colored-pencil, wax-crayon and dry oil-pastel grain on matte white paper. Flat bold color shapes with uneven hand-drawn edges, visible scribbled strokes and paper showing through. Simplified elongated human figures with small heads, minimal facial features and expressive everyday gestures. Vivid red, cobalt blue, yellow and deep green accents balanced with charcoal black. Asymmetric composition, ample white negative space and selective patterned clothes or furniture. Quiet observational warmth and playful visual metaphors. Keep depth graphic and flattened. No photographic realism, glossy digital gradients, 3D rendering, anime or watery washes.";
+// 제목별로 색과 구도에 변주를 주되 한 권 안에서는 같은 질감을 유지한다.
 const ART_STYLES = [
   ART_STYLE,
-  "cut-paper collage children's book illustration, layered textured paper shapes, bold flat colors, visible paper edges, not photographic.",
-  "linocut print illustration for a children's book, limited palette of three or four inks, carved texture, strong shapes, not photographic.",
-  "loose ink line and watercolor wash illustration, airy white space, delicate expressive lines, muted colors, not photographic.",
-  "risograph print style illustration, grainy overlapping spot colors, simple geometric shapes, retro picture book feeling, not photographic.",
-  "oil pastel and crayon illustration, rough hand-made strokes, vivid colors on dark paper, childlike energy, not photographic.",
-  "mid-century modern picture book illustration, flat stylized shapes, restrained palette, playful geometry, not photographic.",
-  "soft charcoal and colored chalk illustration on toned paper, quiet dramatic light, simple forms, not photographic.",
+  `${ART_STYLE} Emphasize white space and a single small everyday figure.`,
+  `${ART_STYLE} Emphasize cobalt blue and green textured color planes.`,
+  `${ART_STYLE} Emphasize yellow and red accents against white paper.`,
+  `${ART_STYLE} Emphasize a high viewpoint and patterned everyday objects.`,
+  `${ART_STYLE} Emphasize rough crayon strokes and quiet silhouettes.`,
+  `${ART_STYLE} Emphasize diagonal compositions and spare surroundings.`,
+  `${ART_STYLE} Emphasize intimate everyday gestures and clothing patterns.`,
 ];
 const COVER_LOOKS = [
   "Show the character very small in a large memorable landscape.",
@@ -664,7 +665,7 @@ function nextArt(data) {
 // 그림 프롬프트는 영어로 쓴다. FLUX 계열은 한국어를 잘 이해하지 못한다.
 function artPrompt(data, art) {
   const who = clip((data.plan || {}).character, 300);
-  const rules = `Style: ${clip((data.plan || {}).artStyle, 300) || ART_STYLE}
+  const rules = `Style: ${clip((data.plan || {}).artStyle, 1200) || ART_STYLE}
 Avoid the generic cute look: no chibi proportions, no oversized eyes, no glossy 3D render, no character posing and smiling at the viewer.
 Do not draw any text, letters, numbers, signs with writing, speech bubbles or watermarks. Do not resemble any real person or existing character. Keep it gentle and safe for a children's book.
 Nothing that looks like blood, wounds, injury, death or violence: no red splatters, drips, stains or puddles on floors, walls, clothes or skin, no weapons, no broken bodies. If the story has spilled paint, juice or petals, draw them clearly as that thing, in a color other than red.`;
