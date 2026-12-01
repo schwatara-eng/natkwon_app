@@ -220,18 +220,27 @@ async function callGemini(firstModel, body, key, fallbacks) {
 
 // ---------- 동화책·그림책 ----------
 const IMAGE_MODEL = () => process.env.GEMINI_MODEL_IMAGE || "gemini-3.1-flash-image";
-// 색연필·크레용의 거친 입자와 평면적인 색면을 공통 그림체로 사용한다.
-const ART_STYLE = "Editorial picture-book illustration with colored-pencil, wax-crayon and dry oil-pastel grain on matte white paper. Flat bold color shapes with uneven hand-drawn edges, visible scribbled strokes and paper showing through. Simplified elongated human figures with small heads, minimal facial features and expressive everyday gestures. Vivid red, cobalt blue, yellow and deep green accents balanced with charcoal black. Asymmetric composition, ample white negative space and selective patterned clothes or furniture. Quiet observational warmth and playful visual metaphors. Keep depth graphic and flattened. No photographic realism, glossy digital gradients, 3D rendering, anime or watery washes.";
-// 제목별로 색과 구도에 변주를 주되 한 권 안에서는 같은 질감을 유지한다.
+// 세밀한 색연필·과슈 질감과 따뜻한 상상력을 공통 그림체로 사용한다.
+const ART_STYLE = [
+  "Original narrative picture-book illustration in finely layered colored pencil and matte gouache on lightly textured warm paper.",
+  "Use delicate cross-hatching, soft painted shading and carefully observed details in hair, fur, leaves, fabrics and everyday objects.",
+  "Give characters believable storybook proportions, nuanced expressive faces and natural gestures that convey the scene's emotion.",
+  "Balance warm cream, ochre and terracotta with rich greens and muted blue, using brighter accents where the story needs them.",
+  "Build tactile rooms or landscapes with gentle depth, patterned clothing and thoughtfully placed objects, leaving calm areas for book text.",
+  "Blend everyday life with a subtle imaginative surprise or a small visual joke that supports the story without changing its events.",
+  "Keep a tender, quietly curious mood and consistent character design throughout the book.",
+  "No imitation of a specific artist or existing illustration, photographic finish, glossy digital gradients, 3D rendering, anime, rough scribbled crayon blocks or flat vector shapes.",
+].join(" ");
+// 제목별 변주에도 공통 재료와 인물 표현을 유지한다.
 const ART_STYLES = [
   ART_STYLE,
-  `${ART_STYLE} Emphasize white space and a single small everyday figure.`,
-  `${ART_STYLE} Emphasize cobalt blue and green textured color planes.`,
-  `${ART_STYLE} Emphasize yellow and red accents against white paper.`,
-  `${ART_STYLE} Emphasize a high viewpoint and patterned everyday objects.`,
-  `${ART_STYLE} Emphasize rough crayon strokes and quiet silhouettes.`,
-  `${ART_STYLE} Emphasize diagonal compositions and spare surroundings.`,
-  `${ART_STYLE} Emphasize intimate everyday gestures and clothing patterns.`,
+  `${ART_STYLE} Emphasize an intimate scene with softly shaded faces and carefully drawn everyday objects.`,
+  `${ART_STYLE} Emphasize layered green foliage with fine leaf veins and small story-related discoveries.`,
+  `${ART_STYLE} Emphasize warm ochre and terracotta with subtle blue accents and tactile fabric patterns.`,
+  `${ART_STYLE} Emphasize an elevated viewpoint, gentle perspective and meaningful patterned objects.`,
+  `${ART_STYLE} Emphasize fine pencil hatching, soft gouache shadows and a quiet moment of anticipation.`,
+  `${ART_STYLE} Emphasize an imaginative composition with one understated visual surprise tied to the story.`,
+  `${ART_STYLE} Emphasize tender everyday gestures, nuanced expressions and richly observed clothing textures.`,
 ];
 const COVER_LOOKS = [
   "Show the character very small in a large memorable landscape.",
