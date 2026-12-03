@@ -608,7 +608,7 @@ dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; 
 }
 .hero .sentence {
   margin-bottom: 14px;
-  font-size: clamp(30px, 4.2vw, 54px);
+  font-size: clamp(36px, 5.04vw, 64.8px);
   line-height: 1.4;
 }
 .hero .sentence input,
