@@ -542,20 +542,24 @@ dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; 
 
 
 /* ---------- 간결한 입력 중심 시안 ---------- */
+.hero:has(.composer:not([hidden])) {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.hero:has(.composer:not([hidden])) > .wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero .composer {
+  flex: 1;
+}
+
 @media (min-width: 761px) {
-  .hero:has(.composer:not([hidden])) {
-    min-height: 680px;
-  }
-
-  .hero:has(.composer:not([hidden])) > .wrap {
-    display: flex;
-    flex-direction: column;
-    min-height: 620px;
-  }
-
-  .hero .composer {
-    flex: 1;
-  }
 
   .hero .composer .guide {
     margin: 0;
